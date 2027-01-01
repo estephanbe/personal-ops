@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Personal Ops
 
-## Getting Started
+A small personal task list: sign in with Google, then add, complete and delete tasks, each with a priority. Built with Next.js 16, TypeScript, Tailwind CSS, Supabase (sign-in and Postgres) and Prisma.
 
-First, run the development server:
+**Status: early prototype, not maintained.** Built in April and May 2026. The code as committed does not build without the changes below, and there are no tests.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Security warning
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The project pins Next.js 16.2.4, which has known critical vulnerabilities, including remote code execution in some configurations. Do not put it online before updating Next.js to a current release. See the [Next.js security advisories](https://github.com/vercel/next.js/security/advisories).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Running it locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+You need Node.js, pnpm and a Supabase project with Google sign-in turned on.
 
-## Learn More
+1. Install, moving to a newer Next.js and to Prisma 6. Check first whether a newer security release of Next.js is out. The database settings in `prisma/schema.prisma` use a format that Prisma 7 no longer accepts.
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   git clone https://github.com/estephanbe/personal-ops.git
+   cd personal-ops
+   pnpm add --ignore-scripts next@16.5.3 eslint-config-next@16.5.3 @prisma/client@6
+   pnpm add --ignore-scripts -D prisma@6
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+2. Copy `.env.local.example` to `.env`, fill in your Supabase values, and add a `DIRECT_URL` line with the same value as `DATABASE_URL`. Prisma reads `.env`, not `.env.local`. Leave out `SUPABASE_SERVICE_ROLE_KEY`: the code does not use it. If your network has no IPv6, use Supabase's session pooler address for both database values.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+3. Generate the Prisma client, create the table and start the app:
 
-## Deploy on Vercel
+   ```bash
+   pnpm prisma generate
+   pnpm prisma db push
+   pnpm dev
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+4. In the Supabase SQL editor, turn on row-level security for the table. Without it, depending on your project's settings, anyone with the public key could read or change every task.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```sql
+   alter table "Task" enable row level security;
+   ```
+
+5. In Supabase, add `http://localhost:3000/auth/callback` to the allowed redirect URLs, then open <http://localhost:3000>.
+
+With these versions `pnpm build` was checked on 1 January 2027 using Next.js 16.5.3 and Prisma 6.19.3. Running the app, signing in and the database steps were not re-tested.
+
+## Known gaps
+
+- After sign-in, the root page (`/`) is still the Next.js starter page. The task list is at `/dashboard`.
+- The API accepts a description and a due date, but the form only offers a title and a priority.
+- Most failures are silent: if loading, completing or deleting tasks fails, or sign-in fails, the page does not show an error.
+- The `next` address in the sign-in callback is not checked.
+- `pnpm lint` reports one error in `app/dashboard/page.tsx`.
+
+## Main files
+
+| Path | Contents |
+|---|---|
+| `app/login`, `app/auth/callback` | Google sign-in |
+| `app/dashboard` | The task list |
+| `app/api/tasks` | API to list, create, update and delete a user's own tasks |
+| `middleware.ts` | Sends visitors who are not signed in to the login page |
+| `prisma/schema.prisma` | The `Task` table |
+
+## Author
+
+Bisharah Estephan, [estephansoftware.com](https://estephansoftware.com)
